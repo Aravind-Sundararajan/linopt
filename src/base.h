@@ -1,5 +1,6 @@
 #ifndef BASE_H_
 #define BASE_H_
+#include <algorithm>
 #include <cstdint>
 #include <fstream>
 #include <iostream>

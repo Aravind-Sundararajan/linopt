@@ -30,9 +30,9 @@ public:
 		b = bin;
 		c = cin;
 		T cc = c(0);
-		c = c.trunc(1,c.size-1);
+		c = c.trunc(1,c.size()-1);
 		v=0;
-		ai =vec<std::size_t>(1);
+		ai = vec<std::size_t>(1);
 		ai(0)=0;
 		c_old = c;
 		c_og = c;
@@ -84,8 +84,8 @@ public:
 		b = H.col(0);
 		c = cin;
 		T cc = c(0);
-		c = c.trunc(1,c.size-1);
-		ai =vec<std::size_t>(1);
+		c = c.trunc(1,c.size()-1);
+		ai = vec<std::size_t>(1);
 		ai(0)=0;
 		v=0;
 		c_old = c;
@@ -222,7 +222,7 @@ public:
 	kvp<std::size_t,T> find_pivot_col()
 	{
 		std::size_t cp = OOB;
-		T cv = BIGM;
+		T cv = -TOL;  // Use tolerance for numerical stability
 		for (std::size_t X =0; X < tableau.size_x-1; X++){
 			if (tableau(0,X) < cv) {
 				cv = tableau(0,X);
@@ -238,17 +238,26 @@ public:
 	{
 		std::size_t rp = OOB;
 		T rv = BIGM;
-		vec<T> pivot_column = tableau.col(tableau.size_x-1) / tableau.col(X);
-		for (std::size_t Y =1 ; Y < tableau.size_y; Y++){
-			if (((pivot_column(Y) < rv) && (pivot_column(Y) > 0))){
-				rv = pivot_column(Y);
-				rp = Y;
+		for (std::size_t Y = 1; Y < tableau.size_y; Y++){
+			if (tableau(Y,X) > TOL) {  // Only positive denominators
+				T ratio = tableau(Y,tableau.size_x-1) / tableau(Y,X);
+				if (ratio > 0 && ratio < rv) {
+					rv = ratio;
+					rp = Y;
+				}
 			}
 		}
 		return kvp<std::size_t,T>(rp,rv);
 	};
 	void pivot(std::size_t Y, std::size_t X)// pivot Yth variable around xth constraint
 	{
+		// Check for numerical stability
+		if (abs(tableau(Y,X)) < TOL) {
+			#ifdef DEBINFO
+			cout << "Warning: Pivot element too small: " << tableau(Y,X) << endl;
+			#endif
+		}
+		
 		tableau = tableau.divrow(Y,tableau(Y,X));
 		#ifdef DEBINFO
 		cout << "Pivoting x_"<< X << " around constraint " << Y << "." << endl;
@@ -267,27 +276,40 @@ public:
 		print_tableau();
 		#endif
 	};
-	std::size_t iter_simplex()// Returns 0 if OK, -1 if INFEASIBLE
+	std::size_t iter_simplex()// Returns 0 if OK, 1 if INFEASIBLE, 2 if UNBOUNDED, 3 if NOT DONE
 	{
 		bool oc = true;
 		for (std::size_t X =0; X < tableau.size_x; X++){
-			if (tableau(0,X) < 0) oc = false;
+			if (tableau(0,X) < -TOL) oc = false;  // Use tolerance for numerical stability
 		}
-		if (oc)	return 0;
+		if (oc)	return 0;  // Optimal solution found
 		iter++;
 		kvp<std::size_t,T> colp = find_pivot_col();
-		kvp<std::size_t,T> rowp = find_pivot_row(colp.first);
-		if ((rowp.second != std::numeric_limits<T>::max())  && (colp.second != std::numeric_limits<T>::max())){
-			if ((rowp.first != OOB) && (colp.first != OOB)){
-				pivot(rowp.first,colp.first);
-				for (std::size_t X =0; X < tableau.size_x-1; X++){
-					if (tableau(0,X) < 0){return 3;}//not done.
-				}
-				return 0; // done.
+		
+		// Check if no entering variable found (optimal)
+		if (colp.first() == OOB) {
+			return 0;
+		}
+		
+		kvp<std::size_t,T> rowp = find_pivot_row(colp.first());
+		
+		// Check if no leaving variable found (unbounded)
+		if (rowp.first() == OOB) {
+			return 2;  // Unbounded
+		}
+		
+		// Valid pivot found
+		if (colp.first() != OOB && rowp.first() != OOB) {
+			pivot(rowp.first(), colp.first());
+			
+			// Check if we need to continue
+			for (std::size_t X =0; X < tableau.size_x-1; X++){
+				if (tableau(0,X) < -TOL){return 3;}  // Not done, continue
 			}
-			else{return 1;} // infeasible problem!
-		}else{return 2;} //the problem is unbounded
-		return OOB;
+			return 0;  // Done, optimal found
+		}
+		
+		return 1;  // Infeasible problem
 	};
 	// Runs the simplex algorithm to optimise the LP.
 	vec<T> simplex()//2  if unbounded, 1 if infeasible,3 if not done,OOB if done.
@@ -296,6 +318,14 @@ public:
 		cout<< "PROBLEM:" << endl;
 		print_tableau();
 		#endif
+		
+		// Check iteration limit
+		if (iter >= MAXITER) {
+			vec<T> ret = tableau.row(0);
+			ret.set_all(-3); // Max iterations reached
+			return ret;
+		}
+		
 		if (!twophase){
 			//rewrite as nonbasics
 			// for (std::size_t X = 0; X < A.size_x; X++){
@@ -336,6 +366,13 @@ public:
 			#ifdef DEBINFO
 			cout << "the problem is twophase with "<< artc << " artificial vars." << endl;
 			#endif
+			
+			// Check iteration limit for two-phase
+			if (iter >= MAXITER) {
+				vec<T> ret = tableau.row(0);
+				ret.set_all(-3); // Max iterations reached
+				return ret;
+			}
 			c_old = tableau.row(0);
 			for (std::size_t X = 0; X < tableau.size_x-artc-1; X++){
 				tableau(0,X) = 0;
@@ -346,7 +383,7 @@ public:
 			print_tableau();
 			#endif
 			//rewrite as nonbasics
-			for (std::size_t Y = 1; Y < ai.size; Y++){
+			for (std::size_t Y = 1; Y < ai.size(); Y++){
 				tableau = tableau.rowop(0,ai(Y)+1,-1);
 			}
 			#ifdef DEBINFO
@@ -383,7 +420,7 @@ public:
 			print_tableau();
 			#endif
 			//rewrite as nonbasics
-			for (std::size_t X = 1; X < ai.size; X++){
+			for (std::size_t X = 1; X < ai.size(); X++){
 				if (tableau(0,ai(X))!=0){
 					T mod = -dbl::max();
 					std::size_t modrow;
@@ -420,5 +457,21 @@ public:
 			return ret;
 		}
 	};
+	
+	// Helper method to get solution status
+	std::string get_status_string(const vec<T>& solution) const {
+		if (solution.size() > 0 && solution(0) == -1) return "INFEASIBLE";
+		if (solution.size() > 0 && solution(0) == -2) return "UNBOUNDED";
+		if (solution.size() > 0 && solution(0) == -3) return "MAX_ITERATIONS_REACHED";
+		return "OPTIMAL";
+	}
+	
+	// Helper method to get optimal value
+	T get_optimal_value() const {
+		if (tableau.size_y > 0 && tableau.size_x > 0) {
+			return tableau(0, tableau.size_x-1);
+		}
+		return T{};
+	}
 };
 #endif

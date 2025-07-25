@@ -1,374 +1,379 @@
 #ifndef VEC_H_
 #define VEC_H_
+
+#include <vector>
+#include <iostream>
+#include <fstream>
+#include <sstream>
+#include <iomanip>
+#include <numeric>
+#include <functional>
+#include <stdexcept>
+#include <type_traits>
 #include "base.h"
 #include "util.h"
-//container template class that holds a vector as a 1D array
-//convenient operators, arbitrary function application on elem
-//rowops, printers, etc...
+
 using namespace std;
+
 template <typename T>
-class vec
-{
+class vec : public std::vector<T> {
 public:
-	T *A{};
-	std::size_t size{};
-	//default constructor
-	vec()
-	{
-		size = (std::size_t)1;
-		A = new T [size]{};
-		*(A) = (T)0;
-	};
-	//size constructor
-	vec(std::size_t s)
-	{
-		size = s;
-		A = new T [size]{};
-	};
-	//finput constructor
-	vec(const std::string& Aname)
-	{
-		size = nElem(Aname);
-		A = new T [size]{};
+    using base_type = std::vector<T>;
+    using value_type = T;
+    using size_type = typename base_type::size_type;
+    using reference = typename base_type::reference;
+    using const_reference = typename base_type::const_reference;
+    using iterator = typename base_type::iterator;
+    using const_iterator = typename base_type::const_iterator;
+
+    // Constructors
+    vec() : base_type(1, T{}) {}
+    
+    explicit vec(size_type size) : base_type(size, T{}) {}
+    
+    vec(size_type size, const T& value) : base_type(size, value) {}
+    
+    template<typename InputIt>
+    vec(InputIt first, InputIt last) : base_type(first, last) {}
+    
+    vec(std::initializer_list<T> init) : base_type(init) {}
+    
+    // Templated copy constructor for casting between different types
+    template <typename U>
+    vec(const vec<U>& v) : base_type(v.size()) {
+        for (size_type i = 0; i < v.size(); ++i) {
+            (*this)[i] = static_cast<T>(v[i]);
+        }
+    }
+    
+    // File constructor
+    explicit vec(const std::string& Aname) : base_type() {
+		size_type size = nElem(Aname);
+        this->resize(size);
 		set_all(Aname);
-	};
-	//copy constructor
-	vec(const vec<T>& v)
-	{
-		size = v.size;
-		A = new T [size]{};
-		for (std::size_t X =0; X< size; X++){
-			A[X] = v(X);
-		}
-	};
-	//copy assignment
-	vec<T>& operator=(const vec<T>& v){
-		size = v.size;
-		delete[] A;
-		A = new T [size]{};
-		set_all(v);
-		return *this;
-	}
-	//destructor
-	~vec()
-	{
-		delete[] A;
-	};
-	//idk why I have this method
-	void Erase()
-	{
-		delete[] A;
-		A = nullptr;
-		size = 0;
-	};
-	//template cast assignment
-	template <typename U>
-	vec<T>& operator=(const vec<U>& v)
-	{
-		delete[] A;
-		size = v.size;
-		A = new T [size]{};
-		set_all(v);
-		return *this;
-	};
-	//template cast constructor
-	template <typename U>
-	vec(const vec<U>& v)
-	{
-		size = v.size;
-		A = new T [size]{};
-		for (std::size_t X =0; X< size; X++){
-			A[X] = v(X);
-		}
-	}
-	//return value at X
-	T& operator()(std::size_t X)
-	{
-		return A[X];
-	};
-	//return const value at X
-	T& operator()(std::size_t X) const
-	{
-		return A[X];
-	};
-	//funny looking assignment, kinda like a tuple
-	void operator()(std::size_t X, T v)
-	{
-		A[X] = v;
-	};
-	//return value at X
-	T& get(std::size_t X)
-	{
-		return A[X];
-	};
-	//return const value at X
-	T& get(std::size_t X) const
-	{
-		return A[X];
-	};
-	//assign value v to position X
-	void set(std::size_t X,T v)
-	{
-		A[X] = v;
-	};
-	//set every index to v
-	void set_all(T v)
-	{
-		for (std::size_t X = 0; X < size; X++){
-			set(X, v);
-		}
-	};
-	//copy assign each index
-	void set_all(const vec<T>& v)
-	{
-		std::size_t sz;
-		if (v.size < size){
-			sz = v.size;
-		}else {
-			sz = size;
-		}
-		for (std::size_t X = 0; X < sz; X++){
-			set(X, v(X));
-		}
-	}
-	// set values from file
-	void set_all(const std::string& Aname)
-	{
-		string line,str;
+    }
+    
+    // Copy constructor
+    vec(const vec& other) = default;
+    
+    // Move constructor
+    vec(vec&& other) noexcept = default;
+    
+    // Copy assignment
+    vec& operator=(const vec& other) = default;
+    
+    // Templated assignment operator for cross-type assignment
+    template <typename U>
+    vec& operator=(const vec<U>& other) {
+        this->resize(other.size());
+        for (size_type i = 0; i < other.size(); ++i) {
+            (*this)[i] = static_cast<T>(other[i]);
+        }
+        return *this;
+    }
+    
+    // Move assignment
+    vec& operator=(vec&& other) noexcept = default;
+    
+    // Destructor
+    ~vec() = default;
+
+    // Element access with bounds checking
+    reference at(size_type index) {
+        return base_type::at(index);
+    }
+    
+    const_reference at(size_type index) const {
+        return base_type::at(index);
+    }
+    
+    // Operator access (no bounds checking for performance)
+    reference operator()(size_type index) {
+        return (*this)[index];
+    }
+    
+    const_reference operator()(size_type index) const {
+        return (*this)[index];
+    }
+    
+    // Setter with bounds checking
+    void set(size_type index, const T& value) {
+        if (index >= this->size()) {
+            throw std::out_of_range("Index out of range");
+        }
+        (*this)[index] = value;
+    }
+    
+    // Set all elements to a value
+    void set_all(const T& value) {
+        std::fill(this->begin(), this->end(), value);
+    }
+    
+    // Copy from another vector
+    void set_all(const vec& other) {
+        size_type min_size = std::min(this->size(), other.size());
+        for (size_type i = 0; i < min_size; ++i) {
+            (*this)[i] = other[i];
+        }
+    }
+    
+    // Set values from file
+    void set_all(const std::string& Aname) {
+        string line, str;
 		T f;
 		ifstream Afile(Aname);
 		size_t X = 0;
-		while(getline(Afile,line) && !line.empty()) {
+        while(getline(Afile, line) && !line.empty()) {
 			istringstream issline(line);
-			while(getline(issline,str,',')){
+            while(getline(issline, str, ',')) {
 				istringstream ss(str);
 				ss >> f;
-				A[X]=f;
+                if (X < this->size()) {
+                    (*this)[X] = f;
+                }
 				X++;
 				ss.clear();
 			}
 			issline.clear();
 		}
 		Afile.close();
-	};
-	//append scalar value to end of vector
-	vec<T> append (T v)
-	{
-		vec<T> u(size+1);
-		u.set_all(*this);
-		u(size) = v;
-		return u;
-	};
-	//remove value at index from vector and return new vectors size-1
-	vec<T> cutrow(std::size_t Y)
-	{
-		vec<T> out(1);
-		for (std::size_t YY =0; YY< size; YY++){
-			if (YY!=Y){
-				out=out.append((*this)(YY));
-			}
-		}
-		out=out.trunc(1,size-1);
-		return out;
-	};
-	//appends vector to end of vector
-	vec<T> concat(const vec<T>& b)  const
-	{
-		std::size_t X;
-		vec<T> out(size);
-		out.set_all(*this);
-		for (X =0; X <b.size; X++){
-			out = out.append(b(X));
-		}
-		return out;
-	};
-	//returns sum of all values in vector
-	T sum()
-	{
-		T out = 0;
-		std::size_t X;
-		for (X =0; X< size; X++){
-			out = out + get(X);
-		}
-		return out;
-	};
-	//arbitrary function application on each elem of vector
-	vec<T> fun(T f(T)) // pass function pointer
-	{
-		vec<T> out(size);
-		std::size_t X;
-		for (X =0; X< size; X++){
-			out(X)=f((*this)(X));
-		}
-		return out;
-	};
-	//truncate vector starting at position X0 to size szx
-	vec<T> trunc (std::size_t X0,std::size_t szx)
-	{
-		vec<T> out(szx);
-		for (std::size_t X =X0; X< X0+szx; X++){
-			out(X-X0,get(X));
-		}
-		return out;
-	};
-	//OPERATORS
-	vec<T> operator+ ()
-	{
-		vec<T> u(*this);
-		return u;
-	};
-	vec<T> operator- ()
-	{
-		vec<T> u(*this);
-		u*=(T)-1;
-		return u;
-	};
-	vec<T> operator+ (T v)
-	{
-		vec<T> u(*this);
-		u+=v;
-		return u;
-	};
-	vec<T> operator- (T v)
-	{
-		vec<T> u(*this);
-		u-=v;
-		return u;
-	};
-	vec<T> operator+ (const vec<T>& v) const
-	{
-		vec<T> u(*this);
-		u+=v;
-		return u;
-	};
-	vec<T> operator- (const vec<T>& v) const
-	{
-		vec<T> u(*this);
-		u-=v;
-		return u;
-	};
-	vec<T> operator* (T v)
-	{
-		vec<T> u(*this);
-		u*=v;
-		return u;
-	};
-	vec<T> operator/ (T v)
-	{
-		vec<T> u(*this);
-		u/=v;
-		return u;
-	};
-	vec<T> operator* (T v) const
-	{
-		vec<T> u(*this);
-		u*=v;
-		return u;
-	};
-	vec<T> operator/ (T v) const
-	{
-		vec<T> u(*this);
-		u/=v;
-		return u;
-	};
-	vec<T> operator* (const vec<T>& v)
-	{
-		vec<T> u(*this);
-		u*=v;
-		return u;
-	};
-	vec<T> operator/ (const vec<T>& v)
-	{
-		vec<T> u(*this);
-		u/=v;
-		return u;
-	};
-	T operator% (const vec<T>& v) const
-	{
-		T out = 0;
-		for (std::size_t X = 0; X < size; X++){
-			out+= A[X] * v(X);
-		}
-		return out;
-	}
-	//ASSIGNMENT OPERATORS
-	vec<T>& operator+=(T v)
-	{
-		for (std::size_t X = 0; X < size; X++){
-			A[X] = A[X] + v;
-		}
+    }
+
+    // Mathematical operations
+    vec operator+() const {
+        return *this;
+    }
+    
+    vec operator-() const {
+        vec result(*this);
+        std::transform(result.begin(), result.end(), result.begin(), 
+                      std::negate<T>());
+        return result;
+    }
+    
+    vec operator+(const T& scalar) const {
+        vec result(*this);
+        std::transform(result.begin(), result.end(), result.begin(),
+                      [&scalar](const T& x) { return x + scalar; });
+        return result;
+    }
+    
+    vec operator-(const T& scalar) const {
+        vec result(*this);
+        std::transform(result.begin(), result.end(), result.begin(),
+                      [&scalar](const T& x) { return x - scalar; });
+        return result;
+    }
+    
+    vec operator*(const T& scalar) const {
+        vec result(*this);
+        std::transform(result.begin(), result.end(), result.begin(),
+                      [&scalar](const T& x) { return x * scalar; });
+        return result;
+    }
+    
+    vec operator/(const T& scalar) const {
+        if (scalar == T{}) {
+            throw std::invalid_argument("Division by zero");
+        }
+        vec result(*this);
+        std::transform(result.begin(), result.end(), result.begin(),
+                      [&scalar](const T& x) { return x / scalar; });
+        return result;
+    }
+    
+    vec operator+(const vec& other) const {
+        if (this->size() != other.size()) {
+            throw std::invalid_argument("Vector sizes must match");
+        }
+        vec result(*this);
+        std::transform(result.begin(), result.end(), other.begin(), result.begin(),
+                      std::plus<T>());
+        return result;
+    }
+    
+    vec operator-(const vec& other) const {
+        if (this->size() != other.size()) {
+            throw std::invalid_argument("Vector sizes must match");
+        }
+        vec result(*this);
+        std::transform(result.begin(), result.end(), other.begin(), result.begin(),
+                      std::minus<T>());
+        return result;
+    }
+    
+    vec operator*(const vec& other) const {
+        if (this->size() != other.size()) {
+            throw std::invalid_argument("Vector sizes must match");
+        }
+        vec result(*this);
+        std::transform(result.begin(), result.end(), other.begin(), result.begin(),
+                      std::multiplies<T>());
+        return result;
+    }
+    
+    vec operator/(const vec& other) const {
+        if (this->size() != other.size()) {
+            throw std::invalid_argument("Vector sizes must match");
+        }
+        vec result(*this);
+        std::transform(result.begin(), result.end(), other.begin(), result.begin(),
+                      std::divides<T>());
+        return result;
+    }
+    
+    // Dot product
+    T operator%(const vec& other) const {
+        if (this->size() != other.size()) {
+            throw std::invalid_argument("Vector sizes must match");
+        }
+        return std::inner_product(this->begin(), this->end(), other.begin(), T{});
+    }
+
+    // Assignment operators
+    vec& operator+=(const T& scalar) {
+        std::transform(this->begin(), this->end(), this->begin(),
+                      [&scalar](const T& x) { return x + scalar; });
 		return *this;
-	};
-	vec<T>& operator-=(T v)
-	{
-		for (std::size_t X = 0; X < size; X++){
-			A[X] = A[X] - v;
 		}
+    
+    vec& operator-=(const T& scalar) {
+        std::transform(this->begin(), this->end(), this->begin(),
+                      [&scalar](const T& x) { return x - scalar; });
 		return *this;
-	};
-	vec<T>& operator+=(const vec<T>& v)
-	{
-		for (std::size_t X = 0; X < size; X++){
-			A[X] = A[X] + v(X);
 		}
+    
+    vec& operator*=(const T& scalar) {
+        std::transform(this->begin(), this->end(), this->begin(),
+                      [&scalar](const T& x) { return x * scalar; });
 		return *this;
-	};
-	vec<T>& operator-=(const vec<T>& v)
-	{
-		for (std::size_t X = 0; X < size; X++){
-			A[X] = A[X] - v(X);
-		}
+    }
+    
+    vec& operator/=(const T& scalar) {
+        if (scalar == T{}) {
+            throw std::invalid_argument("Division by zero");
+        }
+        std::transform(this->begin(), this->end(), this->begin(),
+                      [&scalar](const T& x) { return x / scalar; });
 		return *this;
-	};
-	vec<T>& operator*=(T v)
-	{
-		for (std::size_t X = 0; X < size; X++){
-			A[X] = A[X] * v;
-		}
+    }
+    
+    vec& operator+=(const vec& other) {
+        if (this->size() != other.size()) {
+            throw std::invalid_argument("Vector sizes must match");
+        }
+        std::transform(this->begin(), this->end(), other.begin(), this->begin(),
+                      std::plus<T>());
 		return *this;
-	};
-	vec<T>& operator/=(T v)
-	{
-		for (std::size_t X = 0; X < size; X++){
-			A[X] = A[X] / v;
-		}
+    }
+    
+    vec& operator-=(const vec& other) {
+        if (this->size() != other.size()) {
+            throw std::invalid_argument("Vector sizes must match");
+        }
+        std::transform(this->begin(), this->end(), other.begin(), this->begin(),
+                      std::minus<T>());
 		return *this;
-	};
-	vec<T>& operator*=(const vec<T>& v)
-	{
-		for (std::size_t X = 0; X < size; X++){
-			A[X] = A[X] * v(X);
-		}
+    }
+    
+    vec& operator*=(const vec& other) {
+        if (this->size() != other.size()) {
+            throw std::invalid_argument("Vector sizes must match");
+        }
+        std::transform(this->begin(), this->end(), other.begin(), this->begin(),
+                      std::multiplies<T>());
 		return *this;
-	};
-	vec<T>& operator/=(const vec<T>& v)
-	{
-		for (std::size_t X = 0; X < size; X++){
-			A[X] = A[X] / v(X);
-		}
+    }
+    
+    vec& operator/=(const vec& other) {
+        if (this->size() != other.size()) {
+            throw std::invalid_argument("Vector sizes must match");
+        }
+        std::transform(this->begin(), this->end(), other.begin(), this->begin(),
+                      std::divides<T>());
 		return *this;
-	};
-	//PRINTERS
-	void print();
-	void print(const std::string& Aname);
-	void printAppend(const std::string& Aname);
-	void print(const std::string& Aname,const std::size_t precision);
-	void printAppend(const std::string& Aname,const std::size_t precision);
-	std::size_t nElem(const std::string& Aname);
-};
-//print to cout
-template <typename T>
-void vec<T>::print()
-{
-	for (std::size_t X = 0; X < size; X++){
-		cout <<setprecision(3) << setfill(' ') << setw(7) << get(X) << " ";
+    }
+
+    // Mathematical functions
+    T sum() const {
+        return std::accumulate(this->begin(), this->end(), T{});
+    }
+    
+    T product() const {
+        return std::accumulate(this->begin(), this->end(), T{1}, std::multiplies<T>());
+    }
+    
+    T min() const {
+        if (this->empty()) {
+            throw std::runtime_error("Cannot find minimum of empty vector");
+        }
+        return *std::min_element(this->begin(), this->end());
+    }
+    
+    T max() const {
+        if (this->empty()) {
+            throw std::runtime_error("Cannot find maximum of empty vector");
+        }
+        return *std::max_element(this->begin(), this->end());
+    }
+    
+    // Function application
+    template<typename F>
+    vec apply(F&& func) const {
+        vec result(*this);
+        std::transform(result.begin(), result.end(), result.begin(), std::forward<F>(func));
+        return result;
+    }
+    
+    // Legacy compatibility
+    vec fun(T (*func)(T)) const {
+        return apply(func);
+    }
+
+    // Vector operations
+    vec append(const T& value) const {
+        vec result(*this);
+        result.push_back(value);
+        return result;
+    }
+    
+    vec concat(const vec& other) const {
+        vec result(*this);
+        result.insert(result.end(), other.begin(), other.end());
+        return result;
+    }
+    
+    vec trunc(size_type start, size_type length) const {
+        if (start >= this->size()) {
+            throw std::out_of_range("Start index out of range");
+        }
+        size_type end = std::min(start + length, this->size());
+        return vec(this->begin() + start, this->begin() + end);
+    }
+    
+    vec cutrow(size_type index) const {
+        if (index >= this->size()) {
+            throw std::out_of_range("Index out of range");
+        }
+        vec result;
+        result.reserve(this->size() - 1);
+        for (size_type i = 0; i < this->size(); ++i) {
+            if (i != index) {
+                result.push_back((*this)[i]);
+            }
+        }
+        return result;
+    }
+
+    // Printing
+    void print() const {
+        for (const auto& value : *this) {
+            cout << setprecision(3) << setfill(' ') << setw(7) << value << " ";
 	}
 	cout << endl;
-};
-//prints file
-template <typename T>
-void vec<T>::print(const std::string& Aname)
-{
+    }
+    
+    void print(const std::string& Aname) const {
 	std::size_t X;
 	ofstream OSTRM(Aname);
 	if (!OSTRM.is_open()) {
@@ -376,17 +381,15 @@ void vec<T>::print(const std::string& Aname)
 		exit(1);
 	}
 	string sep = "";
-	for (X = 0; X < size; X++){
-		OSTRM << sep << get(X);
+        for (X = 0; X < this->size(); X++) {
+            OSTRM << sep << (*this)[X];
 		sep = ",";
 	}
 	OSTRM << endl;
 	OSTRM.close();
-};
-//prints to file at precision
-template <typename T>
-void vec<T>::print(const std::string& Aname,const std::size_t precision)
-{
+    }
+    
+    void print(const std::string& Aname, const std::size_t precision) const {
 	std::size_t X;
 	ofstream OSTRM(Aname);
 	OSTRM.precision(dbl::max_digits10);
@@ -396,17 +399,15 @@ void vec<T>::print(const std::string& Aname,const std::size_t precision)
 		exit(1);
 	}
 	string sep = "";
-	for (X = 0; X < size; X++){
-		OSTRM << sep << get(X);
+        for (X = 0; X < this->size(); X++) {
+            OSTRM << sep << (*this)[X];
 		sep = ",";
 	}
 	OSTRM << endl;
 	OSTRM.close();
-};
-//appends to end of file
-template <typename T>
-void vec<T>::printAppend(const std::string& Aname)
-{
+    }
+    
+    void printAppend(const std::string& Aname) const {
 	std::size_t X;
 	ofstream OSTRM;
 	OSTRM.open(Aname, std::ios_base::app);
@@ -415,17 +416,15 @@ void vec<T>::printAppend(const std::string& Aname)
 		exit(1);
 	}
 	string sep = "";
-	for (X = 0; X < size; X++){
-		OSTRM << sep << get(X);
+        for (X = 0; X < this->size(); X++) {
+            OSTRM << sep << (*this)[X];
 		sep = ",";
 	}
 	OSTRM << endl;
 	OSTRM.close();
-};
-//prints to end of file at precision
-template <typename T>
-void vec<T>::printAppend(const std::string& Aname,const std::size_t precision)
-{
+    }
+    
+    void printAppend(const std::string& Aname, const std::size_t precision) const {
 	std::size_t X;
 	ofstream OSTRM;
 	OSTRM.open(Aname, std::ios_base::app);
@@ -436,45 +435,70 @@ void vec<T>::printAppend(const std::string& Aname,const std::size_t precision)
 		exit(1);
 	}
 	string sep = "";
-	for (X = 0; X < size; X++){
-		OSTRM << sep << get(X);
+        for (X = 0; X < this->size(); X++) {
+            OSTRM << sep << (*this)[X];
 		sep = ",";
 	}
 	OSTRM << endl;
 	OSTRM.close();
-};
-//counts number of elements in vec from input file
-template <typename T>
-std::size_t vec<T>::nElem(const std::string& Aname)
-{
-	string str,line;
+    }
+
+    // Utility functions
+    static size_type nElem(const std::string& Aname) {
+        string str, line;
 	ifstream Afile(Aname);
 	std::size_t X = 0;
-	while(getline(Afile,line) && !line.empty()) {
+        while(getline(Afile, line) && !line.empty()) {
 		istringstream issline(line);
-		while(getline(issline,str,',')){
+            while(getline(issline, str, ',')) {
 			X++;
 		}
 		issline.clear();
 	}
 	Afile.close();
 	return X;
+    }
 };
+
+// Free functions for mathematical operations
+template<typename T>
+vec<T> operator+(const T& scalar, const vec<T>& v) {
+    return v + scalar;
+}
+
+template<typename T>
+vec<T> operator-(const T& scalar, const vec<T>& v) {
+    return -v + scalar;
+}
+
+template<typename T>
+vec<T> operator*(const T& scalar, const vec<T>& v) {
+    return v * scalar;
+}
+
+template<typename T>
+vec<T> operator/(const T& scalar, const vec<T>& v) {
+    vec<T> result(v.size());
+    std::transform(v.begin(), v.end(), result.begin(),
+                  [&scalar](const T& x) { return scalar / x; });
+    return result;
+}
+
 //reads lrs lp .ext and returns vec
 template <typename T>
 inline vec<T> from_lp(const std::string& Iname)
 {
 	T i, j, f;
-	size_t pos,X;
+    size_t pos, X;
 	vec<T> out(1);
-	string line,str;
+    string line, str;
 	ifstream Ifile(Iname);
 	istringstream iss;
-	while(getline(Ifile,line) && !line.empty()){
+    while(getline(Ifile, line) && !line.empty()) {
 		if (line[0] == ' ') break;
 	}
 	istringstream issline(line);
-	while(getline(issline >> std::ws,str,' ')){
+    while(getline(issline >> std::ws, str, ' ')) {
 		pos = str.find('/');// fraction
 		if (pos != string::npos) {
 			// get numerator
@@ -488,7 +512,7 @@ inline vec<T> from_lp(const std::string& Iname)
 			// calculate fraction
 			f = (double) i / (double) j;
 		}
-		else{
+        else {
 			// otherwise convert int to double
 			f = strtof(str.c_str(), NULL);
 		}
@@ -497,7 +521,8 @@ inline vec<T> from_lp(const std::string& Iname)
 		str.clear();
 	}
 	Ifile.close();
-	out = out.trunc(2,out.size-2);
+    out = out.trunc(2, out.size() - 2);
 	return out;
-};
+}
+
 #endif

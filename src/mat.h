@@ -194,8 +194,8 @@ public:
 
 	mat<T> diag(const vec<T>& v)
 	{
-		mat<T> o(v.size,v.size);
-		for ( std::size_t Y = 0; Y < v.size; Y++ ){
+		mat<T> o(v.size(),v.size());
+		for ( std::size_t Y = 0; Y < v.size(); Y++ ){
 			o(Y,Y) = v(Y);
 		}
 		return o;
@@ -1374,7 +1374,7 @@ public:
 template <typename T>
 mat<T> to_mat(const vec<T>& v)
 {
-	mat<T> out(1,v.size);
+	mat<T> out(1,v.size());
 	for (std::size_t X = 0; X < out.size_x; X++){
 		out(0,X)=v(X);
 	}
@@ -1384,8 +1384,8 @@ mat<T> to_mat(const vec<T>& v)
 template <typename T>
 mat<T> make_diag(const vec<T>& v)
 {
-	mat<T> o(v.size,v.size);
-	for ( std::size_t Y = 0; Y < v.size; Y++ ){
+	mat<T> o(v.size(),v.size());
+	for ( std::size_t Y = 0; Y < v.size(); Y++ ){
 		o(Y,Y) = v(Y);
 	}
 	return o;

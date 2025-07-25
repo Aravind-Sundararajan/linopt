@@ -8,17 +8,17 @@ int main()
 {
 	double f = 3;
 	vec<double> v(3);
-	v(0,1);v(1,10);v(2,20);
+	v.set(0,1); v.set(1,10); v.set(2,20);
 	kvp<double,vec<double>> p(f,v);
-	v(0,11);v(1,101);v(2,201);
-	cout << p.first << endl;
-	p.second.print();
+	v.set(0,11); v.set(1,101); v.set(2,201);
+	cout << p.first() << endl;
+	p.second().print();
 	kvp<vec<double>,double>  s =p.swap();
-	cout << s.second << endl;
-	s.first.print();
+	cout << s.second() << endl;
+	s.first().print();
 	v.print();
 	kvp< kvp< vec<double> , double > , double > q(s,f);
-	cout << q.second << endl;
-	cout << q.first.second << endl;
-	q.first.first.print();
+	cout << q.second() << endl;
+	cout << q.first().second() << endl;
+	q.first().first().print();
 }

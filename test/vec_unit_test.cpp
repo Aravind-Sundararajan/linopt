@@ -54,18 +54,18 @@ int main()
 	v13.print();
 	cout << "+= && -= vec<T>" << endl;
 	vec<double> v14(3);
-	v14(0,1);
-	v14(1,2);
-	v14(2,3);
+	v14.set(0,1);
+	v14.set(1,2);
+	v14.set(2,3);
 	v14+=v13;
 	v14.print();
 	v14-=v13;
 	v14.print();
 	cout << "*= && /= T" << endl;
 	vec<double> v15(3);
-	v15(0,1);
-	v15(1,2);
-	v15(2,3);
+	v15.set(0,1);
+	v15.set(1,2);
+	v15.set(2,3);
 	v15*=3;
 	v15.print();
 	v15/=10;
@@ -81,8 +81,8 @@ int main()
 	v16.print();
 	cout << "test vecfun:" << endl;
 	vec<double> v21(10);
-	for (std::size_t X=0; X<v21.size;X++){
-		v21(X,double(X));
+	for (std::size_t X=0; X<v21.size(); X++){
+		v21.set(X, double(X));
 	}
 	v21.print();
 	v21 = v21.fun(h);

@@ -12,7 +12,7 @@ int main()
 	H(1,0,1); H(1,1,0); H(1,2,-1);
 	H.print();
 	vec<double> c(H.size_x);
-	c(0,0); c(1,-1); c(2,-1);
+	c.set(0,0); c.set(1,-1); c.set(2,-1);
 	optim<double> o(H,c);
 	vec<double>solution = (o.simplex()).trunc(0,H.size_x-1);
 	solution.print();
